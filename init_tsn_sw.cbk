@@ -1,0 +1,157 @@
+/*
+ * 版权 2019-2022 中航工业西安航空计算技术研究所
+ *
+ * 对本文件的拷贝、发布、修改或任何其它用途必须得到
+ * 中航工业西安航空计算技术研究所的书面协议许可.
+ *
+ * Copyrights（C）2019-2020 ACTRI
+ * All Rights Reserved.
+ */
+
+/*
+ * 变更历史
+ * 2019-09-03  slei  创建该文件。
+ */
+
+/* 包含文件 */
+#include <sysTypes.h>
+#include <tasks.h>
+#include <attribute.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <printk.h>
+#include <mosErrno.h>
+#include <config_appcfg.h>
+
+#if defined(ACOREMCOS_MCORE)
+#include <acSmp.h>
+#endif /* ACOREMCOS_MCORE */
+
+#ifdef CONFIG_APP_AUTO_TEST
+#include <acAutoTest.h>
+#endif /* CONFIG_APP_AUTO_TEST */
+
+/* 全局变量 */
+ACoreOs_id tstTaskid1,tstTaskid2;
+
+#ifdef CONFIG_APP_EXT_TOOLS_TSH_SYM_TBL
+#include "agent/tsh/tshCmdTable.h"
+extern SHCMD standTbl[];
+extern int standTblSize;
+#endif /* CONFIG_APP_EXT_TOOLS_TSH_SYM_TBL */
+
+/* 示例 */
+/**
+ * @brief
+ *    示例任务1的入口。
+ * @return
+ *      无。
+ * @implements
+ */
+void taskEntry1(void)
+{
+#if defined(ACOREMCOS_MCORE)
+	UINT32 cpuId;
+#endif /* ACOREMCOS_MCORE */
+
+    while(1)
+    {
+#if defined(ACOREMCOS_MCORE)
+        cpuId = ACoreOs_smp_current_cpuid_get();
+        printf("Task 1 running in core %d!\n",cpuId);
+#else
+        printf("Task 1 running !\n");
+#endif /* ACOREMCOS_MCORE */
+        ACoreOs_task_wake_after(1000);
+    }
+}
+
+/**
+ * @brief
+ *    示例任务2的入口。
+ * @return
+ *      无。
+ * @implements
+ */
+void taskEntry2(void)
+{
+#if defined(ACOREMCOS_MCORE)
+	UINT32 cpuId;
+#endif /* ACOREMCOS_MCORE */
+
+    while(1)
+    {
+#if defined(ACOREMCOS_MCORE)
+    	cpuId = ACoreOs_smp_current_cpuid_get();
+        printf("Task 2 running in core %d!\n",cpuId);
+#else
+        printf("Task 2 running !\n");
+#endif /* ACOREMCOS_MCORE */
+        ACoreOs_task_wake_after(1000);
+    }
+}
+
+/**
+ * @brief
+ *    应用入口，用户可在该接口中增加相应的程序。
+ * @return
+ *      无。
+ * @implements
+ */
+void Init(void)
+{
+#ifndef CONFIG_APP_AUTO_TEST
+	ACoreOs_Task_Param taskCreateParam;
+	ACoreOs_status_code retCode = ACOREOS_SUCCESSFUL;
+#endif /* CONFIG_APP_AUTO_TEST */
+
+#ifndef CONFIG_APP_AUTO_TEST
+
+#ifdef CONFIG_APP_EXT_TOOLS_TSH_SYM_TBL
+    tshCmdInit(standTbl, standTblSize);
+#endif /* CONFIG_APP_EXT_TOOLS_TSH_SYM_TBL */
+
+    /* 在此加入应用代码 */
+    /* 在此加入应用代码，任务无亲和属性设置ACOREOS_TASK_NO_AFFINITY，否则给定处理器核号 */
+    taskCreateParam.affinity = ACOREOS_TASK_NO_AFFINITY;
+    taskCreateParam.attribute_set =  ACOREOS_PREEMPT | ACOREOS_TIMESLICE;
+    taskCreateParam.domain = (ULONG)ACOREOS_KERNEL_ID;
+    taskCreateParam.initial_priority = 11;
+    taskCreateParam.stack_size = 8192;
+
+    retCode = ACoreOs_task_create((ACoreOs_name)"Task1", &taskCreateParam, &tstTaskid1);
+    if ( retCode != ACOREOS_SUCCESSFUL )
+    {
+    	printf("Failed to create Task1, return code:%#x!\n",retCode);
+    }
+
+    retCode = ACoreOs_task_start(tstTaskid1, (ACoreOs_task_entry)taskEntry1, 0);
+    if ( retCode != ACOREOS_SUCCESSFUL )
+    {
+      	printf("Failed to start Task1, return code:%d!\n", retCode);
+    }
+
+    taskCreateParam.affinity = ACOREOS_TASK_NO_AFFINITY;
+    taskCreateParam.attribute_set =  ACOREOS_PREEMPT | ACOREOS_TIMESLICE;
+    taskCreateParam.domain = (ULONG)ACOREOS_KERNEL_ID;
+    taskCreateParam.initial_priority = 12;
+    taskCreateParam.stack_size = 8192;
+
+    retCode = ACoreOs_task_create((ACoreOs_name)"Task2", &taskCreateParam, &tstTaskid2);
+    if ( retCode != ACOREOS_SUCCESSFUL )
+    {
+    	printf("Failed to create Task2, return code:%#x!\n",retCode);
+    }
+
+    retCode = ACoreOs_task_start(tstTaskid2, (ACoreOs_task_entry)taskEntry2, 0);
+    if ( retCode != ACOREOS_SUCCESSFUL )
+    {
+        printf("Failed to start Task2, return code:%d!\n", retCode);
+    }
+#else /* 以下为测试的自动入口调用 */
+    /*
+     * 调用自动测试入库程序，完成用例的自动运行和日志记录。
+     */
+    auto_test_procedure();
+#endif /* CONFIG_APP_AUTO_TEST */
+}
